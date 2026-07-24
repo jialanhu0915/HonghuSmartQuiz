@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/database/providers.dart';
+import '../../core/format.dart';
 import '../practice/practice_setup_sheet.dart';
 
 final questionsStreamProvider =
@@ -248,29 +249,19 @@ class _HistoryRow extends StatelessWidget {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.history),
-        title: Text(_formatDateTime(session.updatedAt)),
+        title: Text(formatDateTime(session.updatedAt)),
         subtitle: Text('答对 $right / $total 题'),
         trailing: Text(
           '$rate%',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: rate >= 80
-                ? Colors.green
-                : rate >= 60
-                    ? Colors.orange
-                    : Colors.red,
+            color: rateColor(rate),
           ),
         ),
       ),
     );
   }
-}
-
-String _formatDateTime(DateTime t) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${t.year}-${two(t.month)}-${two(t.day)} '
-      '${two(t.hour)}:${two(t.minute)}';
 }
 
 Future<void> _confirmDeleteBank(

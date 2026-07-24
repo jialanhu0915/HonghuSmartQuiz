@@ -146,6 +146,13 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(s) => OrderingTerm.desc(s.updatedAt)]))
           .watch();
 
+  /// 全部已完成的会话（按 updatedAt desc），用于全局统计页。
+  Stream<List<PracticeSession>> watchAllCompletedSessions() =>
+      (select(practiceSessions)
+            ..where((s) => s.finished.equals(true))
+            ..orderBy([(s) => OrderingTerm.desc(s.updatedAt)]))
+          .watch();
+
   Future<int> createSession(PracticeSessionsCompanion data) =>
       into(practiceSessions).insert(data);
 

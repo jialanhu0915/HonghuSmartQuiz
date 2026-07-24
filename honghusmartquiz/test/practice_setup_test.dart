@@ -62,7 +62,8 @@ void main() {
           random: false,
         ),
       );
-      expect(ids, [1, 2, 6, 4]);
+      // 单选 position 升序 [1,2,3,6]，取前 2 = [1,2]；多选 [4,5]，取前 1 = [4]
+      expect(ids, [1, 2, 4]);
     });
 
     test('count > pool.length 时钳到 pool.length', () {

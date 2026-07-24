@@ -301,5 +301,23 @@ E.党的思想路线
       expect(r.questions.first.answer, 'AD');
       expect(r.questions.first.kind, QuestionKind.multiple);
     });
+
+    test('多选题答案含 E（5 选项 + 三字母答案 BDE）', () {
+      const input = '''
+1. 下列哪些是毛泽东思想活的灵魂？（ BDE ）
+A. 统一战线
+B. 实事求是
+C. 武装斗争
+D. 群众路线
+E. 独立自主
+''';
+      final r = QuestionParser.parse(input);
+      expect(r.questions, hasLength(1));
+      final q = r.questions.first;
+      expect(q.options, hasLength(5));
+      expect(q.options[4], contains('独立自主'));
+      expect(q.answer, 'BDE');
+      expect(q.kind, QuestionKind.multiple);
+    });
   });
 }

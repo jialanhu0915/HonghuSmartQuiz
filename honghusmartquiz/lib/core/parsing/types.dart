@@ -123,3 +123,16 @@ final _embeddedAnswerRe = RegExp(r'[（(]\s*([A-J]{1,5})\s*[）)]');
 String stripEmbeddedAnswer(String stem) {
   return stem.replaceAll(_embeddedAnswerRe, '').trim();
 }
+
+/// 选项下标（0-based）转答案字母：A、B、…、J。越界返回空串。
+String indexToAnswerLetter(int index) {
+  if (index < 0 || index > 9) return '';
+  return String.fromCharCode(0x41 + index);
+}
+
+/// 把选中的选项下标按字母序拼成答案字符串（如 {0,2,4} → "ACE"）。
+/// 多选题用 `_isAnswerCorrect` 做 sort 比较，所以顺序无关但这里仍排序以稳定输出。
+String encodeAnswerLetters(Iterable<int> indices) {
+  final sorted = indices.toList()..sort();
+  return String.fromCharCodes(sorted.map((i) => 0x41 + i));
+}

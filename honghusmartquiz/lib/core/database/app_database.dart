@@ -129,6 +129,15 @@ class AppDatabase extends _$AppDatabase {
                 s.bankId.equals(bankId) & s.finished.equals(false)))
           .watch();
 
+  /// 最近一条 active 会话（updatedAt desc，limit 1）。题库详情页的「继续上次练习」用。
+  Stream<PracticeSession?> watchLatestActiveSession(int bankId) =>
+      (select(practiceSessions)
+            ..where((s) =>
+                s.bankId.equals(bankId) & s.finished.equals(false))
+            ..orderBy([(s) => OrderingTerm.desc(s.updatedAt)])
+            ..limit(1))
+          .watchSingleOrNull();
+
   /// 已完成的会话（按 updatedAt desc），用于题库详情页的练习历史列表。
   Stream<List<PracticeSession>> watchCompletedSessions(int bankId) =>
       (select(practiceSessions)
@@ -136,15 +145,6 @@ class AppDatabase extends _$AppDatabase {
                 s.bankId.equals(bankId) & s.finished.equals(true))
             ..orderBy([(s) => OrderingTerm.desc(s.updatedAt)]))
           .watch();
-
-  Future<PracticeSession?> latestActiveSession(int bankId) async {
-    final rows = await (select(practiceSessions)
-          ..where((s) => s.bankId.equals(bankId) & s.finished.equals(false))
-          ..orderBy([(s) => OrderingTerm.desc(s.updatedAt)])
-          ..limit(1))
-        .get();
-    return rows.isEmpty ? null : rows.first;
-  }
 
   Future<int> createSession(PracticeSessionsCompanion data) =>
       into(practiceSessions).insert(data);

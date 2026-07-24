@@ -23,7 +23,8 @@ class _PracticePageState extends ConsumerState<PracticePage> {
   List<Question> _orderedQuestions = [];
   bool _loading = true;
   String? _error;
-  int? _selectedIndex; // -1 表示未选
+  Set<int> _selectedIndices = {}; // 多选题存多个；单选等价于 size==1
+  bool _isSubmitting = false; // 防 DB 写入期间连点重复提交
   String? _lastResult; // 'right' or 'wrong'
 
   @override
@@ -189,15 +190,25 @@ class _PracticePageState extends ConsumerState<PracticePage> {
                   const SizedBox(height: 16),
                   for (var i = 0; i < options.length; i++)
                     _OptionTile(
-                      letter: String.fromCharCode(0x41 + i),
+                      letter: indexToAnswerLetter(i),
                       text: options[i],
-                      selected: _selectedIndex == i,
+                      selected: _selectedIndices.contains(i),
                       revealedCorrect: _lastResult != null
-                          ? q.answer.contains(String.fromCharCode(0x41 + i))
+                          ? q.answer.contains(indexToAnswerLetter(i))
                           : null,
                       onTap: _lastResult != null
                           ? null
-                          : () => setState(() => _selectedIndex = i),
+                          : () => setState(() {
+                                if (isMulti) {
+                                  if (_selectedIndices.contains(i)) {
+                                    _selectedIndices.remove(i);
+                                  } else {
+                                    _selectedIndices.add(i);
+                                  }
+                                } else {
+                                  _selectedIndices = {i};
+                                }
+                              }),
                     ),
                   if (_lastResult != null && q.explanation != null) ...[
                     const SizedBox(height: 16),
@@ -221,7 +232,9 @@ class _PracticePageState extends ConsumerState<PracticePage> {
               padding: const EdgeInsets.all(12),
               child: _lastResult == null
                   ? FilledButton(
-                      onPressed: _selectedIndex == null ? null : _submit,
+                      onPressed: (_selectedIndices.isEmpty || _isSubmitting)
+                          ? null
+                          : _submit,
                       child: const Text('提交'),
                     )
                   : FilledButton(
@@ -262,51 +275,59 @@ class _PracticePageState extends ConsumerState<PracticePage> {
   }
 
   Future<void> _submit() async {
-    final q = _orderedQuestions[_session!.currentIndex];
-    final picked = String.fromCharCode(0x41 + _selectedIndex!);
-    final isRight = _isAnswerCorrect(q.answer, picked);
-    final db = ref.read(databaseProvider);
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    try {
+      final q = _orderedQuestions[_session!.currentIndex];
+      // 把选中的下标按字母序拼成答案字符串（多选题时为多字母）
+      final picked = encodeAnswerLetters(_selectedIndices);
+      final isRight = _isAnswerCorrect(q.answer, picked);
+      final db = ref.read(databaseProvider);
 
-    await db.insertAttempt(QuestionAttemptsCompanion.insert(
-      sessionId: _session!.id,
-      questionId: q.id,
-      userAnswer: picked,
-      correct: isRight,
-    ));
+      await db.insertAttempt(QuestionAttemptsCompanion.insert(
+        sessionId: _session!.id,
+        questionId: q.id,
+        userAnswer: picked,
+        correct: isRight,
+      ));
 
-    // 仅更新计数，currentIndex 在 _next 推进。
-    final prev = _session!;
-    final updated = PracticeSession(
-      id: prev.id,
-      bankId: prev.bankId,
-      questionTypes: prev.questionTypes,
-      ordering: prev.ordering,
-      questionOrder: prev.questionOrder,
-      currentIndex: prev.currentIndex,
-      correctCount: prev.correctCount + (isRight ? 1 : 0),
-      totalAnswered: prev.totalAnswered + 1,
-      finished: prev.finished,
-      startedAt: prev.startedAt,
-      updatedAt: DateTime.now(),
-    );
-    await db.updateSession(PracticeSessionsCompanion(
-      id: Value(updated.id),
-      bankId: Value(updated.bankId),
-      questionTypes: Value(updated.questionTypes),
-      ordering: Value(updated.ordering),
-      questionOrder: Value(updated.questionOrder),
-      currentIndex: Value(updated.currentIndex),
-      correctCount: Value(updated.correctCount),
-      totalAnswered: Value(updated.totalAnswered),
-      finished: Value(updated.finished),
-      startedAt: Value(updated.startedAt),
-      updatedAt: Value(updated.updatedAt),
-    ));
+      // 仅更新计数，currentIndex 在 _next 推进。
+      final prev = _session!;
+      final updated = PracticeSession(
+        id: prev.id,
+        bankId: prev.bankId,
+        questionTypes: prev.questionTypes,
+        ordering: prev.ordering,
+        questionOrder: prev.questionOrder,
+        currentIndex: prev.currentIndex,
+        correctCount: prev.correctCount + (isRight ? 1 : 0),
+        totalAnswered: prev.totalAnswered + 1,
+        finished: prev.finished,
+        startedAt: prev.startedAt,
+        updatedAt: DateTime.now(),
+      );
+      await db.updateSession(PracticeSessionsCompanion(
+        id: Value(updated.id),
+        bankId: Value(updated.bankId),
+        questionTypes: Value(updated.questionTypes),
+        ordering: Value(updated.ordering),
+        questionOrder: Value(updated.questionOrder),
+        currentIndex: Value(updated.currentIndex),
+        correctCount: Value(updated.correctCount),
+        totalAnswered: Value(updated.totalAnswered),
+        finished: Value(updated.finished),
+        startedAt: Value(updated.startedAt),
+        updatedAt: Value(updated.updatedAt),
+      ));
 
-    setState(() {
-      _lastResult = isRight ? 'right' : 'wrong';
-      _session = updated;
-    });
+      if (!mounted) return;
+      setState(() {
+        _lastResult = isRight ? 'right' : 'wrong';
+        _session = updated;
+      });
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   Future<void> _next() async {
@@ -345,9 +366,10 @@ class _PracticePageState extends ConsumerState<PracticePage> {
       await db.markSessionFinished(updated.id);
     }
 
+    if (!mounted) return;
     setState(() {
       _session = updated;
-      _selectedIndex = null;
+      _selectedIndices = {};
       _lastResult = null;
     });
   }
@@ -363,10 +385,6 @@ class _PracticePageState extends ConsumerState<PracticePage> {
     final cs = s.split('')..sort();
     return cs.join();
   }
-}
-
-extension on PracticeSession {
-  // Drift 直接生成具名构造；这里仅保留扩展位置。
 }
 
 /// 从题库中按 PracticeConfig 选出本次练习的题目 id 列表。

@@ -142,11 +142,10 @@ class _QuestionFormPageState extends ConsumerState<QuestionFormPage> {
       );
       return;
     }
-    final sorted = _answer.toList()..sort();
-    final letters = sorted.map((i) => String.fromCharCode(0x41 + i)).join();
+    final letters = encodeAnswerLetters(_answer);
     final options = List.generate(
       4,
-      (i) => '${String.fromCharCode(0x41 + i)}. ${_optionCtrls[i].text.trim()}',
+      (i) => '${indexToAnswerLetter(i)}. ${_optionCtrls[i].text.trim()}',
     );
     final db = ref.read(databaseProvider);
     final count = await db

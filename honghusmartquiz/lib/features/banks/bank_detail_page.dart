@@ -12,8 +12,8 @@ final questionsStreamProvider =
 });
 
 final activeSessionProvider =
-    FutureProvider.family<PracticeSession?, int>((ref, bankId) async {
-  return ref.watch(databaseProvider).latestActiveSession(bankId);
+    StreamProvider.family<PracticeSession?, int>((ref, bankId) {
+  return ref.watch(databaseProvider).watchLatestActiveSession(bankId);
 });
 
 final completedSessionsProvider =

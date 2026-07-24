@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/database/providers.dart';
+import '../../core/parsing/types.dart';
 
 class QuestionFormPage extends ConsumerStatefulWidget {
   final int bankId;

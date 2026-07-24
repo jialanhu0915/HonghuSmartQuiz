@@ -64,3 +64,7 @@ honghusmartquiz/
 ```
 
 详细的开发约束与流程说明见仓库根 `CLAUDE.md`，产品定义见 `design.md`。
+
+## 许可
+
+本项目基于 [MIT License](LICENSE) 开源。
